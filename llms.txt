@@ -1,8 +1,8 @@
-# @privacyscrubber/sdk (v2.5.5)
+# @privacyscrubber/sdk (v2.5.6)
 
 > Zero-dependency Node.js, TypeScript, Browser, and WASM Developer SDK implementing Zero-Trust Data Sanitization (ZTDS RFC v1.0) in local process RAM with sub-millisecond latency and zero external network egress.
 
-- **Package Version (SSOT):** `v2.5.5` (`npm install @privacyscrubber/sdk`)
+- **Package Version (SSOT):** `v2.5.6` (`npm install @privacyscrubber/sdk`)
 - **Documentation & Live Sandbox:** https://privacyscrubber.com/sdk/
 - **Markdown Docs Mirror:** https://privacyscrubber.com/sdk.md
 - **Public Repository:** https://github.com/moxno/privacyscrubber-sdk

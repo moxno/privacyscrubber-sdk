@@ -92,6 +92,10 @@ export interface SanitizeOptions {
     throwOnLimit?: boolean;
     /** Strategy when free tier limit is exceeded: 'throw' (default) or 'truncate' (soft limit with notification). */
     onLimit?: 'throw' | 'truncate';
+    /** Persist session token mappings across calls on wrapper clients (Default: true). Set false for stateless per-request isolation. */
+    persistSession?: boolean;
+    /** Maximum token entries retained in wrapper shared session map before FIFO eviction (Default: 5000). */
+    maxSessionTokens?: number;
 }
 
 export interface DetectedSpan {
@@ -166,8 +170,15 @@ export interface AuditTelemetry {
     types: string[];
     riskLevel: 'CLEAN (ZERO PII)' | 'LOW EXPOSURE' | 'MODERATE EXPOSURE' | 'CRITICAL (HIGH EXPOSURE)';
     frameworksList: string[];
-    triggeredFrameworks?: string[];
-    auditScope?: string;
+    triggeredFrameworks?: Array<{ name: string; id: string }>;
+    auditScope?: {
+        tier: string;
+        isOrganizational: boolean;
+        badge?: string;
+        coverage?: string;
+        upgradeRecommended?: boolean;
+        upgradeUrl?: string;
+    };
     statutoryCitations?: StatutoryCitation[];
     ipHoldings?: IpHoldings;
     agenticProtocol?: AgenticProtocolMetadata;

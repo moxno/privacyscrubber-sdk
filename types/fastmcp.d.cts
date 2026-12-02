@@ -15,6 +15,7 @@ export interface ZTDSGuardOptions {
   sanitizeOutputs?: boolean;
   useCryptoTokens?: boolean;
   autoZeroize?: boolean;
+  streamMode?: 'restore' | 'sanitize';
   maxSessionTokens?: number;
   engineMode?: 'auto' | 'full' | 'lightweight';
   profile?: string;
@@ -51,6 +52,7 @@ export declare class ZTDSFastMCPGuard {
   sanitizeOutputs: boolean;
   useCryptoTokens: boolean;
   autoZeroize: boolean;
+  streamMode: 'restore' | 'sanitize';
   maxSessionTokens: number;
   engineMode: 'auto' | 'full' | 'lightweight';
   profile: string;
@@ -64,6 +66,7 @@ export declare class ZTDSFastMCPGuard {
   feedStream(chunk: string, sessionId: string): string;
   flushStream(sessionId: string): string;
   restoreStream<T = any>(asyncIterable: AsyncIterable<T>, sessionId: string): AsyncGenerator<T>;
+  sanitizeStream<T = any>(asyncIterable: AsyncIterable<T>, sessionId: string): AsyncGenerator<T>;
 
   wrapTool<TArgs = unknown, TResult = unknown>(
     toolName: string,

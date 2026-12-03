@@ -1,0 +1,41 @@
+name: SDK Verification CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  verify-types-and-examples:
+    name: Type Declarations, Examples & npm Smoke Test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Verify required docs and license exist
+        run: |
+          for f in README.md llms.txt LICENSE; do
+            test -s "$f" || { echo "Missing or empty $f"; exit 1; }
+          done
+
+      - name: Validate example script syntax
+        run: |
+          for f in examples/*.js; do
+            node --check "$f"
+          done
+
+      - name: Type-check exported declaration files
+        run: npx --yes -p typescript tsc --noEmit --skipLibCheck --module NodeNext --moduleResolution NodeNext --target ES2022 types/*.d.ts types/*.d.cts
+
+      - name: Install published package and smoke-test ESM import
+        run: |
+          npm --prefix examples install --no-audit --no-fund
+          node -e "import('./examples/node_modules/@privacyscrubber/sdk/index.js').then(m => { if (!m || typeof m !== 'object') process.exit(1); console.log('SDK exports:', Object.keys(m).slice(0, 10)); })"

@@ -15,6 +15,7 @@ export type PiiProfile =
     | 'General'
     | 'Dev'
     | 'Medical'
+    | 'Finance'
     | 'Financial'
     | 'Legal'
     | 'HR'
@@ -60,12 +61,16 @@ export type PiiProfile =
 export interface SanitizeOptions {
     /** Target compliance profile (Default: 'General'). */
     profile?: PiiProfile;
-    /** Whether to automatically detect DevOps secrets (AWS keys, JWTs, DB URIs, Stripe, OpenAI keys). */
+    /** Whether to automatically detect DevOps secrets (AWS keys, OpenAI/Anthropic/GitHub tokens, JWTs, DB URIs, Stripe keys) across all profiles including General (Default: true). Granular token labels: AWS_KEY, OPENAI_KEY, STRIPE_KEY, JWT_TOKEN, API_TOKEN, DB_URI, SECRET (vs MCP unified SECRET_n). */
     detectSecrets?: boolean;
-    /** PrivacyScrubber PRO / TEAMS / SDK / ENTERPRISE or ZTDS-LIC-v1 license key. */
+    /** Developer SDK (`SDK`, `SDK_INTERNAL`, `SDK_OEM`), `OEM`, `ENTERPRISE`, `ENTERPRISE_AIRGAP`, or 7-day `EVAL` license key (also accepts `ZTDS-LIC-v1` / `ZTDS-LIC-v2`). Human-seat `PRO` / `TEAMS` keys are rejected with `PrivacyScrubberLicenseError`. Pass `""` to explicitly force Free Tier without reading env/file. */
     licenseKey?: string;
     /** Alias for licenseKey (ZTDS standard API compatibility). */
     license?: string;
+    /** Alias for licenseKey. */
+    apiKey?: string;
+    /** Force Free Tier execution without consulting environment variables or `~/.privacyscrubber/license`. */
+    forceFree?: boolean;
     /** Automatically detect industry compliance profile ('auto'). */
     autoDetectProfile?: boolean;
     /** Custom regex rules array. */
@@ -133,13 +138,18 @@ export interface LicenseMetadata {
     truncated?: boolean;
     profileFallback?: boolean;
     effectiveProfile?: string;
+    dailyCallsUsed?: number;
+    dailyCallsLimit?: number;
     specializedCallsUsed?: number;
     specializedCallsLimit?: number;
+    format?: string | null;
+    cryptoSuite?: string | null;
     licenseId?: string | null;
     error?: string | null;
     upgradeUrl?: string;
     trialUrl?: string;
     trialCommand?: string;
+    activateCommand?: string;
     recommendation?: string;
 }
 
@@ -209,6 +219,8 @@ export interface SanitizeResult {
     scrubbedText: string;
     /** Alias for scrubbedText. */
     scrubbed: string;
+    /** Alias for scrubbedText (cross-standard backwards compatibility). */
+    text: string;
     /** The volatile in-memory token map needed to restore data. */
     tokenMap: Record<string, string>;
     /** Full cumulative session map when existingSessionMap was provided. */
@@ -234,8 +246,18 @@ export interface SanitizeResult {
 export interface RestoreResult {
     /** The desanitized text with original values restored. */
     restoredText: string;
+    /** Alias for restoredText. */
+    restored: string;
+    /** Alias for restoredText. */
+    text: string;
     /** Number of tokens restored. */
     restoredCount: number;
+}
+
+export interface LicenseValidationOptions {
+    publicKeyPem?: string;
+    mlDsaPublicKeyPem?: string;
+    mockTime?: number | null;
 }
 
 export interface LicenseValidationResult {
@@ -243,11 +265,13 @@ export interface LicenseValidationResult {
     tier: Exclude<LicenseTier, 'FREE'> | null;
     rawTier?: string | null;
     format?: string | null;
+    cryptoSuite?: string | null;
     licenseId?: string | null;
     customerName?: string | null;
     maxNodes?: number | null;
     specializedProfiles?: boolean;
     allowedProfiles?: string[] | null;
+    allowedDomains?: string[] | null;
     expires: number | null;
     error: string | null;
 }
@@ -265,9 +289,86 @@ export class PrivacyScrubberLicenseError extends Error {
     upgradeUrl: string;
     trialUrl: string;
     trialCommand: string;
+    activateCommand: string;
 }
 
-export function validateLicense(key: string): LicenseValidationResult;
+export interface ActiveLicenseInfo {
+    key: string;
+    source: string;
+    path: string | null;
+}
+
+export interface ActivateLicenseResult {
+    ok: boolean;
+    tier?: Exclude<LicenseTier, 'FREE'> | null;
+    isSdkEligible?: boolean;
+    isSeatTier?: boolean;
+    path?: string;
+    savedPath?: string;
+    allowedProfiles?: string[] | null;
+    signatureType?: string;
+    expires?: number | null;
+    expiresAt?: string | null;
+    licenseId?: string | null;
+    error?: string;
+}
+
+export interface LicenseStatusResult {
+    valid: boolean;
+    tier: LicenseTier;
+    isSdkEligible: boolean;
+    isSeatTier: boolean;
+    source: string;
+    path: string | null;
+    filePath: string | null;
+    canonicalPath: string;
+    allowedProfiles: string[] | null;
+    signatureType: string | null;
+    expires: number | null;
+    expiresAt: string | null;
+    licenseId: string | null;
+    error: string | null;
+    dailyCallsUsed: number;
+    dailyCallsLimit: number;
+    dailyUsage: { date: string; used: number; limit: number };
+}
+
+export const FREE_DAILY_CALL_LIMIT: number;
+export const EVAL_DAILY_CALL_LIMIT: number;
+
+export function getCanonicalLicensePath(): string;
+export function resolveActiveLicenseInfo(options?: {
+    licenseKey?: string;
+    license?: string;
+    apiKey?: string;
+    forceFree?: boolean;
+}): ActiveLicenseInfo;
+export function resolveActiveLicenseKey(options?: {
+    licenseKey?: string;
+    license?: string;
+    apiKey?: string;
+    forceFree?: boolean;
+}): string;
+export function activateLicenseKey(
+    rawKey: string,
+    options?: LicenseValidationOptions & { targetPath?: string }
+): ActivateLicenseResult;
+export function deactivateLicenseKey(options?: { targetPath?: string }): { ok: boolean; removedPaths: string[]; activeEnvVars: string[] };
+export function getLicenseStatus(options?: LicenseValidationOptions & {
+    licenseKey?: string;
+    license?: string;
+    apiKey?: string;
+    forceFree?: boolean;
+}): LicenseStatusResult;
+
+export interface SdkDailyUsage {
+    date: string;
+    count: number;
+    persisted: boolean;
+}
+
+export function readSdkDailyUsage(): SdkDailyUsage;
+export function validateLicense(key: string, options?: LicenseValidationOptions): LicenseValidationResult;
 export function validateLicenseKey(key: string): Exclude<LicenseTier, 'FREE'> | null;
 
 export function buildAuditTelemetry(currentTokenMap?: Record<string, string> | string[]): AuditTelemetry;
@@ -420,7 +521,7 @@ export interface EngineConfig {
     profile?: PiiProfile;
     /** Optional list of target compliance profiles (uses primary profile for runtime enforcement). */
     profiles?: PiiProfile[];
-    /** Whether to automatically detect DevOps secrets (AWS keys, JWTs, DB URIs, Stripe, OpenAI keys). */
+    /** Whether to automatically detect DevOps secrets (AWS keys, OpenAI/Anthropic/GitHub tokens, JWTs, DB URIs, Stripe keys) across all profiles including General (Default: true). Granular token labels: AWS_KEY, OPENAI_KEY, STRIPE_KEY, JWT_TOKEN, API_TOKEN, DB_URI, SECRET (vs MCP unified SECRET_n). */
     detectSecrets?: boolean;
     customRules?: CustomRule[];
     tokenLabelMap?: Record<string, string>;
@@ -451,7 +552,8 @@ export class PrivacyScrubberEngine {
     constructor(config?: EngineConfig);
     setLicenseKey(key: string): LicenseValidationResult;
     sanitize(text: string, options?: SanitizeOptions & { persistSession?: boolean; maxSessionTokens?: number }): SanitizeResult;
-    restore(aiResponse: string, tokenMap?: Record<string, string> | null): RestoreResult;
+    restore(aiResponse: string, tokenMap?: Record<string, string> | null, options?: any): RestoreResult;
+    reveal(aiResponse: string, tokenMap?: Record<string, string> | null, options?: any): RestoreResult;
     resetSession(): void;
     markFalsePositive(token: string): { success: boolean; token?: string; original?: string; ignoreListSize?: number; reason?: string };
     clearIgnoreList(): void;
@@ -462,14 +564,24 @@ export class PrivacyScrubberEngine {
 /**
  * Drop-in ZTDS Open Standard compatible engine wrapping PrivacyScrubberEngine.
  */
-export class ZTDSEngine extends PrivacyScrubberEngine {
+export class ZTDSEngine {
+    sessionMap: Record<string, string>;
+    ignoreList: Set<string>;
+    license: LicenseValidationResult;
     profiles: PiiProfile[];
     constructor(config?: EngineConfig);
+    setLicenseKey(key: string): LicenseValidationResult;
     sanitize(text: string, options?: (SanitizeOptions & { persistSession?: boolean; maxSessionTokens?: number }) | PiiProfile): ZTDSSanitizeResult;
     mask(cleartext: string, options?: (SanitizeOptions & { persistSession?: boolean; maxSessionTokens?: number }) | PiiProfile): ZTDSSanitizeResult;
+    restore(aiResponse: string, tokenMap?: Record<string, string> | null, options?: any): RestoreResult;
     reveal(maskedText: string, tokenMap?: Record<string, string> | null): string;
     rehydrate(maskedText: string, tokenMap?: Record<string, string> | null): string;
     flush(): void;
+    resetSession(): void;
+    markFalsePositive(token: string): { success: boolean; token?: string; original?: string; ignoreListSize?: number; reason?: string };
+    clearIgnoreList(): void;
+    createStreamRestorer(tokenMap?: Record<string, string> | null, options?: any): StreamTokenRestorer;
+    wrapStream<T = any>(stream: AsyncIterable<T>, tokenMap?: Record<string, string> | null, options?: any): AsyncGenerator<any, void, unknown>;
 }
 
 /**
@@ -552,6 +664,48 @@ export function createOpenAIAgentGuardrails(options?: OpenAIAgentGuardrailsOptio
  */
 export function wrapAiModel<T = any>(model: T, options?: SanitizeOptions): T;
 export const wrapAiSdk: typeof wrapAiModel;
+
+export interface PrivacyMiddlewareOptions extends SanitizeOptions {
+    sanitizeInputs?: boolean;
+    sanitizeOutputs?: boolean;
+    onSanitized?: (telemetry: {
+        type: 'generate' | 'stream';
+        prompt: any;
+        tokenMap: Record<string, string>;
+        tokenCount: number;
+    }) => void;
+    streamingOptions?: {
+        tailWindow?: number;
+        maxSessionTokens?: number;
+    };
+    engine?: any;
+    specificationVersion?: 'v1' | 'v2' | 'v3' | string;
+}
+
+export interface PrivacyMiddleware {
+    specificationVersion?: string;
+    transformParams: (options: { type: 'generate' | 'stream'; params: any }) => Promise<any>;
+    wrapGenerate: (options: { doGenerate: () => Promise<any>; params: any; model: any }) => Promise<any>;
+    wrapStream: (options: { doStream: () => Promise<any>; params: any; model: any }) => Promise<any>;
+}
+
+export interface SanitizePromptResult {
+    sanitizedPrompt: any;
+    tokenMap: Record<string, string>;
+    tokenCount: number;
+    telemetry: AuditTelemetry;
+}
+
+export function createPrivacyMiddleware(options?: PrivacyMiddlewareOptions): PrivacyMiddleware;
+export function wrapLanguageModel<TModel = any>(params: { model: TModel; middleware: any }): TModel;
+export function createDetokenizerTransformStream(tokenMap?: Record<string, string>, options?: any): TransformStream;
+export function detokenizeStream<T = any>(
+    stream: AsyncIterable<T>,
+    tokenMap?: Record<string, string>,
+    options?: any
+): AsyncGenerator<T>;
+export function detokenizeText(text: string, tokenMap?: Record<string, string>): string;
+export function sanitizePrompt(prompt: any, options?: PrivacyMiddlewareOptions): SanitizePromptResult;
 
 /**
  * Middleware transform for LangChain and LlamaIndex pipelines.
@@ -867,6 +1021,13 @@ declare const defaultExport: {
     createExpressMiddleware: typeof createExpressMiddleware;
     validateLicense: typeof validateLicense;
     validateLicenseKey: typeof validateLicenseKey;
+    getCanonicalLicensePath: typeof getCanonicalLicensePath;
+    resolveActiveLicenseInfo: typeof resolveActiveLicenseInfo;
+    resolveActiveLicenseKey: typeof resolveActiveLicenseKey;
+    activateLicenseKey: typeof activateLicenseKey;
+    deactivateLicenseKey: typeof deactivateLicenseKey;
+    getLicenseStatus: typeof getLicenseStatus;
+    readSdkDailyUsage: typeof readSdkDailyUsage;
     buildAuditTelemetry: typeof buildAuditTelemetry;
     buildCisoAuditTelemetry: typeof buildCisoAuditTelemetry;
     formatAuditReceipt: typeof formatAuditReceipt;
@@ -889,6 +1050,12 @@ declare const defaultExport: {
     wrapGoogleGenAI: typeof wrapGoogleGenAI;
     wrapAiModel: typeof wrapAiModel;
     wrapAiSdk: typeof wrapAiSdk;
+    createPrivacyMiddleware: typeof createPrivacyMiddleware;
+    wrapLanguageModel: typeof wrapLanguageModel;
+    createDetokenizerTransformStream: typeof createDetokenizerTransformStream;
+    detokenizeStream: typeof detokenizeStream;
+    detokenizeText: typeof detokenizeText;
+    sanitizePrompt: typeof sanitizePrompt;
     createPrivacyFetch: typeof createPrivacyFetch;
     createOpenAIAgentGuardrails: typeof createOpenAIAgentGuardrails;
     createLangChainTransform: typeof createLangChainTransform;
@@ -903,6 +1070,8 @@ declare const defaultExport: {
     scrubText: typeof scrubText;
     unscrubText: typeof unscrubText;
     DEVOPS_SECRETS_DETECTOR: typeof DEVOPS_SECRETS_DETECTOR;
+    FREE_DAILY_CALL_LIMIT: typeof FREE_DAILY_CALL_LIMIT;
+    EVAL_DAILY_CALL_LIMIT: typeof EVAL_DAILY_CALL_LIMIT;
     FREE_PROD_SPECIALIZED_CALL_LIMIT: typeof FREE_PROD_SPECIALIZED_CALL_LIMIT;
     stripExifMetadata: typeof stripExifMetadata;
     redactImageBoundingBoxes: typeof redactImageBoundingBoxes;

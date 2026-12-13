@@ -3,11 +3,14 @@
 
 import {
     DEVOPS_SECRETS_DETECTOR,
+    EVAL_DAILY_CALL_LIMIT,
+    FREE_DAILY_CALL_LIMIT,
     FREE_PROD_SPECIALIZED_CALL_LIMIT,
     PSR2_STATEMENTS,
     PSR2_VERSION,
     PrivacyScrubberEngine,
     PrivacyScrubberLicenseError,
+    SDK_VERSION,
     StreamingDetokenizer,
     ZTDSEngine,
     buildAuditTelemetry,
@@ -52,6 +55,7 @@ export type {
     IpHoldings,
     LicenseMetadata,
     LicenseTier,
+    LicenseValidationOptions,
     LicenseValidationResult,
     OpenAIAgentGuardrailsOptions,
     OpenAIAgentGuardrailsResult,
@@ -74,11 +78,14 @@ export type {
 
 export {
     DEVOPS_SECRETS_DETECTOR,
+    EVAL_DAILY_CALL_LIMIT,
+    FREE_DAILY_CALL_LIMIT,
     FREE_PROD_SPECIALIZED_CALL_LIMIT,
     PSR2_STATEMENTS,
     PSR2_VERSION,
     PrivacyScrubberEngine,
     PrivacyScrubberLicenseError,
+    SDK_VERSION,
     StreamingDetokenizer,
     ZTDSEngine,
     buildAuditTelemetry,
@@ -114,11 +121,14 @@ export {
 
 declare const defaultExport: {
     DEVOPS_SECRETS_DETECTOR: typeof DEVOPS_SECRETS_DETECTOR;
+    EVAL_DAILY_CALL_LIMIT: typeof EVAL_DAILY_CALL_LIMIT;
+    FREE_DAILY_CALL_LIMIT: typeof FREE_DAILY_CALL_LIMIT;
     FREE_PROD_SPECIALIZED_CALL_LIMIT: typeof FREE_PROD_SPECIALIZED_CALL_LIMIT;
     PSR2_STATEMENTS: typeof PSR2_STATEMENTS;
     PSR2_VERSION: typeof PSR2_VERSION;
     PrivacyScrubberEngine: typeof PrivacyScrubberEngine;
     PrivacyScrubberLicenseError: typeof PrivacyScrubberLicenseError;
+    SDK_VERSION: typeof SDK_VERSION;
     StreamingDetokenizer: typeof StreamingDetokenizer;
     ZTDSEngine: typeof ZTDSEngine;
     buildAuditTelemetry: typeof buildAuditTelemetry;

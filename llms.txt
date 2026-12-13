@@ -1,8 +1,8 @@
-# @privacyscrubber/sdk (v2.5.6)
+# @privacyscrubber/sdk (v2.5.8)
 
 > Zero-dependency Node.js, TypeScript, Browser, and WASM Developer SDK implementing Zero-Trust Data Sanitization (ZTDS RFC v1.0) in local process RAM with sub-millisecond latency and zero external network egress.
 
-- **Package Version (SSOT):** `v2.5.6` (`npm install @privacyscrubber/sdk`)
+- **Package Version (SSOT):** `v2.5.8` (`npm install @privacyscrubber/sdk`)
 - **Documentation & Live Sandbox:** https://privacyscrubber.com/sdk/
 - **Markdown Docs Mirror:** https://privacyscrubber.com/sdk.md
 - **Public Repository:** https://github.com/moxno/privacyscrubber-sdk
@@ -24,7 +24,7 @@
 - `examples/vector-guard-rag.js` — Chroma, Pinecone, Qdrant & Weaviate vector ingestion wrapper
 
 ## Licensing & Commercial Tiers
-- **Free Tier (`$0`):** General baseline profile (`15,000` chars) and Specialized Industry Profile trial evaluation (`3` calls / `5,000` cumulative chars).
+- **Free Tier (`$0`):** General baseline profile (`15,000` chars) and all 30 Specialized Industry Profiles (`5,000` chars per scrub trial quota).
 - **Developer SDK (`$299/mo` or `$2,990/yr`):** Unlimited characters, all 30 Specialized Industry Profiles, offline license validation, unlimited internal backend nodes/microservices/RAG pipelines.
 - **TEAMS (`$99/mo` flat):** Unlimited team seats, governance cockpit, and encrypted session handoff.
 - **Enterprise / OEM:** Custom air-gapped source licensing (`https://privacyscrubber.com/enterprise/`).

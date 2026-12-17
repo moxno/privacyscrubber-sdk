@@ -5,6 +5,6 @@
   "type": "module",
   "description": "Runnable integration examples for @privacyscrubber/sdk (Vercel AI SDK, LangChain, LlamaIndex, Vector DBs).",
   "dependencies": {
-    "@privacyscrubber/sdk": "^2.5.9"
+    "@privacyscrubber/sdk": "^2.5.0"
   }
 }

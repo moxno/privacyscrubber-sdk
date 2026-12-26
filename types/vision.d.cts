@@ -32,10 +32,17 @@ export interface VisionRedactOptions {
     showLabels?: boolean;
 }
 
+export interface VisionLicenseOptions {
+    licenseKey?: string;
+    license?: string;
+    apiKey?: string;
+    forceFree?: boolean;
+}
+
 /**
  * Strips EXIF, XMP, GPS, and sensitive metadata chunks from image buffers (JPEG, PNG, WebP).
  */
-export function stripExifMetadata(inputBuffer: Uint8Array): ExifStripResult;
+export function stripExifMetadata(inputBuffer: Uint8Array, options?: VisionLicenseOptions): ExifStripResult;
 
 /**
  * Redacts bounding boxes on an HTML Canvas or 2D Canvas context.

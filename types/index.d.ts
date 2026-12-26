@@ -371,7 +371,19 @@ export function readSdkDailyUsage(): SdkDailyUsage;
 export function validateLicense(key: string, options?: LicenseValidationOptions): LicenseValidationResult;
 export function validateLicenseKey(key: string): Exclude<LicenseTier, 'FREE'> | null;
 
-export function buildAuditTelemetry(currentTokenMap?: Record<string, string> | string[]): AuditTelemetry;
+export interface AuditTelemetryOptions {
+    licenseTier?: LicenseTier | string;
+    frameworks?: string[];
+    totalChars?: number;
+    charsProtected?: number;
+    filesProtected?: number;
+    sessionCount?: number;
+}
+
+export function buildAuditTelemetry(
+    currentTokenMap?: Record<string, string> | string[],
+    extraStats?: AuditTelemetryOptions
+): AuditTelemetry;
 export const buildCisoAuditTelemetry: typeof buildAuditTelemetry;
 export function formatAuditReceipt(telemetry: AuditTelemetry): string;
 
@@ -424,6 +436,9 @@ export interface GenerateAuditReportOptions {
     companyName?: string;
     department?: string;
     format?: 'markdown' | 'json' | 'summary' | 'cef' | 'syslog' | 'jsonl';
+    licenseTier?: LicenseTier | string;
+    licenseKey?: string;
+    forceFree?: boolean;
 }
 
 export function generateAuditReport(
@@ -1100,7 +1115,14 @@ export interface VisionRedactOptions {
     showLabels?: boolean;
 }
 
-export function stripExifMetadata(inputBuffer: Uint8Array): ExifStripResult;
+export interface VisionLicenseOptions {
+    licenseKey?: string;
+    license?: string;
+    apiKey?: string;
+    forceFree?: boolean;
+}
+
+export function stripExifMetadata(inputBuffer: Uint8Array, options?: VisionLicenseOptions): ExifStripResult;
 export function redactImageBoundingBoxes(
     canvasOrCtx: any,
     boxes?: VisionBoundingBox[],

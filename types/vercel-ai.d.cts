@@ -7,7 +7,7 @@ export interface PrivacyMiddlewareOptions {
   /**
    * Detection profile to apply.
    * Universal profiles: 'General' (universal consumer PII).
-   * 30 Specialized Industry Profiles: 'Medical' (HIPAA), 'Finance' (GLBA/PCI-DSS), 'Dev' (API Keys/Secrets), 'Legal', etc.
+   * 29 Specialized Industry Profiles (30 total with General): 'Medical' (HIPAA), 'Finance' (GLBA/PCI-DSS), 'Dev' (API Keys/Secrets), 'Legal', etc.
    * Default: 'General'
    */
   profile?: string;
@@ -56,7 +56,7 @@ export interface PrivacyMiddlewareOptions {
   /**
    * Custom user-defined regex rules to run in addition to the selected profile.
    */
-  customRules?: Array<{ name: string; pattern: RegExp; tokenType: string }>;
+  customRules?: Array<{ name?: string; pattern?: string | RegExp; regex?: RegExp; tokenType?: string; mask?: string; type?: string; label?: string }>;
 
   /**
    * Optional pre-configured PrivacyScrubberEngine instance to reuse.

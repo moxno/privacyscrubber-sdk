@@ -56,12 +56,12 @@ export type PiiProfile =
     | 'Hospitality'
     | 'Travel'
     | 'Defense'
-    | string;
+    | (string & {});
 
 export interface SanitizeOptions {
     /** Target compliance profile (Default: 'General'). */
     profile?: PiiProfile;
-    /** Whether to automatically detect DevOps secrets (AWS keys, OpenAI/Anthropic/GitHub tokens, JWTs, DB URIs, Stripe keys) across all profiles including General (Default: true). Granular token labels: AWS_KEY, OPENAI_KEY, STRIPE_KEY, JWT_TOKEN, API_TOKEN, DB_URI, SECRET (vs MCP unified SECRET_n). */
+    /** Whether to automatically detect DevOps secrets (AWS keys, OpenAI/Anthropic/GitHub tokens, JWTs, DB URIs, Stripe keys) across all profiles including General (Default: true). Granular token labels: AWS_KEY, OPENAI_KEY, STRIPE_KEY, JWT_TOKEN, API_TOKEN, DB_URI, SECRET. */
     detectSecrets?: boolean;
     /** Developer SDK (`SDK`, `SDK_INTERNAL`, `SDK_OEM`), `OEM`, `ENTERPRISE`, `ENTERPRISE_AIRGAP`, or 7-day `EVAL` license key (also accepts `ZTDS-LIC-v1` / `ZTDS-LIC-v2`). Human-seat `PRO` / `TEAMS` keys are rejected with `PrivacyScrubberLicenseError`. Pass `""` to explicitly force Free Tier without reading env/file. */
     licenseKey?: string;
@@ -493,7 +493,10 @@ export interface AuditLogger {
 }
 
 export function createAuditLogger(options?: AuditLoggerOptions): AuditLogger;
-export function verifyAuditChain(entriesOrJsonlText: string | Array<string | Record<string, any>>): AuditChainVerification;
+export function verifyAuditChain(
+    entriesOrJsonlText: string | Array<string | Record<string, any>>,
+    options?: { initialPrevHash?: string }
+): AuditChainVerification;
 
 export interface GenerateAuditReportOptions {
     companyName?: string;
@@ -506,10 +509,35 @@ export interface GenerateAuditReportOptions {
     outputText?: string;
 }
 
+export interface Psr2AuditReportJson {
+    protocol: string;
+    receipt_version: string;
+    company: string;
+    department: string;
+    timestamp: string;
+    output_sha256: string | null;
+    tokens_present_in_output: number | null;
+    token_manifest_sha256: string;
+    entity_counts: string;
+    canonical: string;
+    receipt_sha256: string;
+    risk_level: string;
+    frameworks_referenced: string[];
+    total_masked_tokens: number;
+    entities_breakdown: Record<string, number>;
+    scope: { measured: string[]; by_design_not_measured: string[]; limits: string[] };
+    verification_url: string;
+    licensing_and_governance: { teams_governance_url: string; sdk_pipeline_url: string };
+}
+
+export function generateAuditReport(
+    sessionMap: Record<string, string> | undefined,
+    options: GenerateAuditReportOptions & { format: 'json' }
+): Psr2AuditReportJson;
 export function generateAuditReport(
     sessionMap?: Record<string, string>,
     options?: GenerateAuditReportOptions
-): any;
+): string | Psr2AuditReportJson;
 
 export interface ProcurementMemoOptions {
     /** Target application or pipeline name (Default: 'Internal AI Applications & LLM Pipelines'). */
@@ -560,6 +588,7 @@ export function buildPsr2Receipt(
     outputText?: string | null
 ): Psr2Receipt;
 export function psr2Lines(receipt: Psr2Receipt): string[];
+/** @deprecated Use FREE_DAILY_CALL_LIMIT (25/day). */
 export const FREE_PROD_SPECIALIZED_CALL_LIMIT: number;
 export function detectProfile(text: string): ProfileDetectionResult;
 
@@ -601,18 +630,36 @@ export interface EngineConfig {
     /** Alias for licenseKey (ZTDS standard API compatibility). */
     license?: string;
     apiKey?: string;
+    /** Force Free Tier execution without consulting env vars or `~/.privacyscrubber/license`. */
+    forceFree?: boolean;
     defaultProfile?: PiiProfile;
     profile?: PiiProfile;
     /** Optional list of target compliance profiles (uses primary profile for runtime enforcement). */
     profiles?: PiiProfile[];
-    /** Whether to automatically detect DevOps secrets (AWS keys, OpenAI/Anthropic/GitHub tokens, JWTs, DB URIs, Stripe keys) across all profiles including General (Default: true). Granular token labels: AWS_KEY, OPENAI_KEY, STRIPE_KEY, JWT_TOKEN, API_TOKEN, DB_URI, SECRET (vs MCP unified SECRET_n). */
+    /** Whether to automatically detect DevOps secrets (AWS keys, OpenAI/Anthropic/GitHub tokens, JWTs, DB URIs, Stripe keys) across all profiles including General (Default: true). Granular token labels: AWS_KEY, OPENAI_KEY, STRIPE_KEY, JWT_TOKEN, API_TOKEN, DB_URI, SECRET. */
     detectSecrets?: boolean;
     customRules?: CustomRule[];
     tokenLabelMap?: Record<string, string>;
     generateReceipt?: boolean;
     initialSessionMap?: Record<string, string>;
     ignoreList?: string[] | Set<string>;
+    /** Optional entity-type allowlist filter. */
+    entities?: string[];
+    /** Alias for entities. */
+    entityTypes?: string[];
+    /** Alias for entities. */
+    enabledEntities?: string[];
+    /** Enable higher-recall person-name detection in free text (Default: false). */
+    highRecallNames?: boolean;
+    /** Alias for highRecallNames. */
+    nameRecall?: 'default' | 'high';
     maxSessionTokens?: number;
+    /** Optional AuditLogger instance to receive automatic zero-PII sanitization audit events. */
+    auditLogger?: AuditLogger;
+    /** Extra non-PII metadata attached to auditLogger entries. */
+    auditMetadata?: Record<string, any>;
+    /** Optional OpenTelemetry-compatible zero-PII metrics callback invoked after each sanitize call. */
+    onMetrics?: (event: SdkMetricsEvent) => void;
 }
 
 export interface ZTDSSanitizeResult extends SanitizeResult {

@@ -101,7 +101,42 @@ export interface SanitizeOptions {
     persistSession?: boolean;
     /** Maximum token entries retained in wrapper shared session map before FIFO eviction (Default: 5000). */
     maxSessionTokens?: number;
+    /** Optional AuditLogger instance to receive automatic zero-PII sanitization audit events. */
+    auditLogger?: AuditLogger;
+    /** Extra non-PII metadata attached to auditLogger entries. */
+    auditMetadata?: Record<string, any>;
+    /** Optional OpenTelemetry-compatible zero-PII metrics callback invoked after each sanitize call. */
+    onMetrics?: (event: SdkMetricsEvent) => void;
 }
+
+export interface SdkMetricsEvent {
+    profile: string;
+    tier: string;
+    riskLevel: string;
+    tokensMasked: number;
+    entities: Record<string, number>;
+    charsProcessed: number;
+    latencyMs: number;
+    zeroEgress: boolean;
+    otelAttributes: Record<string, string | number | boolean>;
+}
+
+export interface SdkLocalTelemetry {
+    version: number;
+    updatedAt: string | null;
+    totalCalls: number;
+    totalTokensMasked: number;
+    totalCharsProcessed: number;
+    totalLatencyMs: number;
+    quotaRejections: number;
+    profiles: Record<string, number>;
+    entities: Record<string, number>;
+    last14Days: Record<string, { calls: number; tokens: number; secrets: number; rejections: number }>;
+}
+
+export function readSdkLocalTelemetry(): SdkLocalTelemetry;
+export function flushSdkLocalTelemetry(): SdkLocalTelemetry;
+export function resetSdkLocalTelemetry(): SdkLocalTelemetry;
 
 export interface DetectedSpan {
     /** 0-based character start index in original text. */
@@ -410,11 +445,36 @@ export function formatCefEvent(eventData?: AuditEventData): string;
 export function formatSyslogEvent(eventData?: AuditEventData): string;
 export function formatJsonlEvent(eventData?: AuditEventData): string;
 
+export interface AuditChainVerification {
+    valid: boolean;
+    checked: number;
+    brokenAt: number | null;
+    lastHash?: string;
+    reason?: string;
+}
+
+export interface AuditLoggerStats {
+    totalEvents: number;
+    totalTokensMasked: number;
+    entitiesByType: Record<string, number>;
+    riskLevels: Record<string, number>;
+    lastEventAt: string | null;
+    format: string;
+    hashChainEnabled: boolean;
+    chainLength: number;
+    lastHash: string;
+}
+
 export interface AuditLoggerOptions {
     format?: 'jsonl' | 'cef' | 'syslog' | 'json';
     destination?: string | any;
     organization?: string;
     department?: string;
+    maxBufferEntries?: number;
+    /** Enable SHA-256 tamper-evident hash chaining for jsonl/json formats (Default: true). */
+    hashChain?: boolean;
+    /** Rotate audit log file to <file>.1 when size reaches this byte cap (Default: 5242880; 0 disables). */
+    maxFileBytes?: number;
 }
 
 export interface AuditLogger {
@@ -424,6 +484,8 @@ export interface AuditLogger {
     log(eventData: AuditEventData): string;
     getEntries(): string[];
     getBuffer(): string[];
+    getStats(): AuditLoggerStats;
+    verifyChain(customEntries?: string | Array<string | Record<string, any>>): AuditChainVerification;
     clear(): void;
     clearBuffer(): void;
     format: string;
@@ -431,6 +493,7 @@ export interface AuditLogger {
 }
 
 export function createAuditLogger(options?: AuditLoggerOptions): AuditLogger;
+export function verifyAuditChain(entriesOrJsonlText: string | Array<string | Record<string, any>>): AuditChainVerification;
 
 export interface GenerateAuditReportOptions {
     companyName?: string;
@@ -439,6 +502,8 @@ export interface GenerateAuditReportOptions {
     licenseTier?: LicenseTier | string;
     licenseKey?: string;
     forceFree?: boolean;
+    /** Optional final sanitized output text to compute verifiable outputSha256 and tokensPresentInOutput. */
+    outputText?: string;
 }
 
 export function generateAuditReport(
@@ -489,7 +554,11 @@ export interface Psr2Receipt {
     receiptSha256: string;
 }
 
-export function buildPsr2Receipt(tokenMap?: Record<string, string>, timestamp?: string): Psr2Receipt;
+export function buildPsr2Receipt(
+    tokenMap?: Record<string, string>,
+    timestampOrOpts?: string | { timestamp?: string; outputText?: string | null },
+    outputText?: string | null
+): Psr2Receipt;
 export function psr2Lines(receipt: Psr2Receipt): string[];
 export const FREE_PROD_SPECIALIZED_CALL_LIMIT: number;
 export function detectProfile(text: string): ProfileDetectionResult;
@@ -1043,6 +1112,9 @@ declare const defaultExport: {
     deactivateLicenseKey: typeof deactivateLicenseKey;
     getLicenseStatus: typeof getLicenseStatus;
     readSdkDailyUsage: typeof readSdkDailyUsage;
+    readSdkLocalTelemetry: typeof readSdkLocalTelemetry;
+    flushSdkLocalTelemetry: typeof flushSdkLocalTelemetry;
+    resetSdkLocalTelemetry: typeof resetSdkLocalTelemetry;
     buildAuditTelemetry: typeof buildAuditTelemetry;
     buildCisoAuditTelemetry: typeof buildCisoAuditTelemetry;
     formatAuditReceipt: typeof formatAuditReceipt;
@@ -1055,6 +1127,7 @@ declare const defaultExport: {
     formatSyslogEvent: typeof formatSyslogEvent;
     formatJsonlEvent: typeof formatJsonlEvent;
     createAuditLogger: typeof createAuditLogger;
+    verifyAuditChain: typeof verifyAuditChain;
     generateProcurementMemo: typeof generateProcurementMemo;
     PrivacyScrubberEngine: typeof PrivacyScrubberEngine;
     ZTDSEngine: typeof ZTDSEngine;

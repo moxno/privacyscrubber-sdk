@@ -9,6 +9,17 @@ export interface ZTDSMetadata {
   zeroEgress: boolean;
 }
 
+export interface ZTDSMetricsEvent {
+  toolName: string;
+  sessionId: string;
+  profile: string;
+  tokensMasked: number;
+  entities: Record<string, number>;
+  latencyMs: number;
+  zeroEgress: boolean;
+  otelAttributes: Record<string, string | number | boolean>;
+}
+
 export interface ZTDSGuardOptions {
   enabledEntities?: string[];
   sanitizeInputs?: boolean;
@@ -21,6 +32,11 @@ export interface ZTDSGuardOptions {
   profile?: string;
   licenseKey?: string;
   license?: string;
+  auditLogger?: {
+    logEvent?: (eventData: Record<string, unknown>) => string;
+    logSanitization?: (result: Record<string, unknown>, context?: Record<string, unknown>) => string;
+  };
+  onMetrics?: (event: ZTDSMetricsEvent) => void;
 }
 
 export interface ZTDSContext {
@@ -56,6 +72,8 @@ export declare class ZTDSFastMCPGuard {
   maxSessionTokens: number;
   engineMode: 'auto' | 'full' | 'lightweight';
   profile: string;
+  auditLogger: ZTDSGuardOptions['auditLogger'] | null;
+  onMetrics: ZTDSGuardOptions['onMetrics'] | null;
 
   sanitizeText(text: string, sessionId: string): { sanitized: string; tokenMap: Record<string, string> };
   restoreText(text: string, sessionId: string): string;

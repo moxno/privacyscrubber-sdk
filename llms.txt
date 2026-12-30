@@ -1,31 +1,65 @@
-# @privacyscrubber/sdk (v2.5.11)
+# @privacyscrubber/sdk - Agent Quickstart Guide
 
-> Zero-dependency Node.js, TypeScript, Browser, and WASM Developer SDK implementing Zero-Trust Data Sanitization (ZTDS RFC v1.0) in local process RAM with sub-millisecond latency and zero external network egress.
+> In-process Node.js, TypeScript, Next.js, Edge, and RAG PII/secrets firewall (<1ms latency, 0 bytes network egress).
+> Full docs: https://privacyscrubber.com/sdk.md | Pricing: https://privacyscrubber.com/pricing/
 
-- **Package Version (SSOT):** `v2.5.11` (`npm install @privacyscrubber/sdk`)
-- **Documentation & Live Sandbox:** https://privacyscrubber.com/sdk/
-- **Markdown Docs Mirror:** https://privacyscrubber.com/sdk.md
-- **Public Repository:** https://github.com/moxno/privacyscrubber-sdk
-- **Companion IDE MCP Server:** https://github.com/moxno/privacyscrubber-mcp (`@privacyscrubber/mcp-server`)
-- **ZTDS Open Standard:** https://ztds.ai/ · https://datatracker.ietf.org/doc/draft-sibiryakov-ztds-protocol/
+## 1. Environment Choice (Do Not Confuse Planes)
+- **Backend / API / RAG / Agent code (this package):** `npm install @privacyscrubber/sdk`
+- **Coding IDE / CLI agent guardrails (Claude Code, Codex, Cursor):** `npx -y @privacyscrubber/mcp-server install --workspace`
 
-## Subpath Exports & TypeScript Definitions
-- `@privacyscrubber/sdk` (`./types/index.d.ts`): Core `sanitize`, `restore`, `PrivacyScrubberEngine`, `wrapOpenAI`, LangChain/LlamaIndex transforms, Vector DB ingestion guards (`createVectorIngestionGuard`), and SHA-256 audit receipts.
-- `@privacyscrubber/sdk/browser` (`./types/browser.d.ts`): Client-side ESM bundle for SPA/PWA sanitization strictly in browser RAM.
-- `@privacyscrubber/sdk/vercel-ai` (`./types/vercel-ai.d.ts`): `withPrivacyScrubber`, `createPrivacyMiddleware`, and `createDetokenizerTransformStream` for SSE streaming re-hydration.
-- `@privacyscrubber/sdk/fastmcp` (`./types/fastmcp.d.ts`): Zero-trust middleware wrapping FastMCP tool arguments and responses.
-- `@privacyscrubber/sdk/vision` (`./types/vision.d.ts`): In-memory document and image pre-flight sanitization boundary.
-- `@privacyscrubber/sdk/sarif` (`./types/sarif.d.ts`): SARIF v2.1.0 output formatter for CI/CD PII and secret scans.
+## 2. Drop-In LLM Client Wrappers
+```typescript
+import Anthropic from '@anthropic-ai/sdk';
+import OpenAI from 'openai';
+import { GoogleGenAI } from '@google/genai';
+import { wrapAnthropic, wrapOpenAI, wrapGemini } from '@privacyscrubber/sdk';
 
-## Runnable Framework Examples (`./examples/`)
-- `examples/vercel-ai-stream.js` — Vercel AI SDK streaming sanitization & SSE detokenizer
-- `examples/langchain-rag.js` — LangChain document pre-ingestion and prompt/output transform
-- `examples/llamaindex-rag.js` — LlamaIndex node/document pre-ingestion guard
-- `examples/vector-guard-rag.js` — Chroma, Pinecone, Qdrant & Weaviate vector ingestion wrapper
+const anthropic = wrapAnthropic(new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY }), { profile: 'General' });
+const openai = wrapOpenAI(new OpenAI({ apiKey: process.env.OPENAI_API_KEY }), { profile: 'Dev' });
+const gemini = wrapGemini(new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }), { profile: 'Medical' });
+```
 
-## Licensing & Commercial Tiers
-- **Free Tier (`$0`):** General baseline profile (`15,000` chars) and all 30 Specialized Industry Profiles (`5,000` chars per scrub trial quota).
-- **Developer SDK (`$299/mo` or `$2,990/yr`):** Unlimited characters, all 30 Specialized Industry Profiles, offline license validation, unlimited internal backend nodes/microservices/RAG pipelines.
-- **TEAMS (`$99/mo` flat):** Unlimited team seats, governance cockpit, and encrypted session handoff.
-- **Enterprise / OEM:** Custom air-gapped source licensing (`https://privacyscrubber.com/enterprise/`).
-- **Support:** `support@privacyscrubber.com` · https://privacyscrubber.com/pricing/
+## 3. OpenAI Agents SDK, Universal Fetch, Vercel AI SDK & FastMCP
+```typescript
+import { createOpenAIAgentGuardrails, createPrivacyFetch } from '@privacyscrubber/sdk';
+import { withPrivacyScrubber, wrapLanguageModel, createPrivacyMiddleware } from '@privacyscrubber/sdk/vercel-ai';
+import { createZTDSGuard, withZTDS } from '@privacyscrubber/sdk/fastmcp';
+
+// OpenAI Agents SDK (@openai/agents)
+const { inputGuardrail, outputGuardrail } = createOpenAIAgentGuardrails({
+  profile: 'Dev',
+  tripwireOnCritical: true
+});
+
+// Universal fetch() wrapper (Anthropic, OpenAI, OpenRouter, Groq, DeepSeek, Ollama)
+const safeFetch = createPrivacyFetch({ profile: 'Dev', detectSecrets: true });
+
+// Vercel AI SDK
+const safeModel = withPrivacyScrubber(openaiModel, { profile: 'Finance' });
+const wrapped = wrapLanguageModel({ model: openaiModel, middleware: createPrivacyMiddleware({ profile: 'Legal' }) });
+
+// FastMCP server wrapper
+const guard = createZTDSGuard({ profile: 'Dev' });
+```
+*Disambiguation:* `withPrivacyScrubber` from root `@privacyscrubber/sdk` wraps a Next.js Route Handler `(req, ctx, psCtx) => ...`, while `withPrivacyScrubber` from `@privacyscrubber/sdk/vercel-ai` wraps a Vercel AI SDK `LanguageModel`.
+
+## 4. Direct Sanitize / Restore, Enterprise Audit & OTel (v2.5.12)
+```typescript
+import { sanitize, restore, createAuditLogger, verifyAuditChain, generateAuditReport } from '@privacyscrubber/sdk';
+
+const auditLogger = createAuditLogger({ format: 'jsonl', destination: './ztds-audit.jsonl', hashChain: true });
+const { scrubbedText, tokenMap, auditReceipt } = sanitize(rawText, {
+  profile: 'General',
+  auditLogger,
+  onMetrics: (evt) => span.setAttributes(evt.otelAttributes)
+});
+const { restoredText } = restore(aiReply, tokenMap);
+const chainStatus = auditLogger.verifyChain();
+const psr2Json = generateAuditReport(tokenMap, { format: 'json', outputText: scrubbedText }); // real output_sha256
+```
+CLI ops: `npx @privacyscrubber/sdk doctor [--json]`, `status [--json]`, `bench`, `sidecar --port 3100 --auth-token "$TOK" --audit-log ./audit.jsonl` (Prometheus `GET /v1/metrics`, `GET /v1/health`, `POST /v1/reset`).
+
+## 5. Offline License Activation & Tiers
+- **Free dev evaluation:** `$0` (`25` masking calls/day; `15,000` chars General / `2,000` chars across 29 Specialized Profiles).
+- **Developer SDK:** `$299/mo` or `$2,990/yr` flat for unlimited internal backend nodes, microservices, and RAG pipelines (offline Ed25519 / post-quantum validation, zero phone-home pings; rejects PRO/TEAMS keys).
+- **Activate offline:** `npx @privacyscrubber/sdk activate <YOUR_SDK_KEY>` or set `PRIVACYSCRUBBER_KEY`.

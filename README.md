@@ -25,7 +25,7 @@ The official Node.js / TypeScript programmatic SDK for [PrivacyScrubber.com](htt
 1. **Zero Data Leaves Your Process:** Runs 100% inside your Node.js / V8 memory. Replaces Cloud DLP proxies (Skyflow, Nightfall, Lakera, AWS Comprehend) and avoids adding a third-party scrubbing subprocessor.
 2. **Stop Leaks Before Model Egress:** Intercepts API keys, database URLs, personal names, emails, phones, SSNs, IBANs, and MRNs *before* LLM inference, vector embedding, or log ingestion.
 3. **100% Reversible With Full Context:** Replaces sensitive fields with clean placeholder tags (`[NAME_1]`, `[EMAIL_1]`, `[FINANCIAL_1]`) so AI keeps full context, then restores real values locally in memory with `restore()`.
-4. **Sub-Millisecond Latency (<1ms):** Zero Docker sidecars, zero Python runtime overhead, zero cold starts.
+4. **Sub-Millisecond Latency (<1ms on 2 KB prompts):** No required Docker sidecars (optional loopback HTTP or Unix-socket `--socket` sidecar included for Python & Go), zero Python runtime overhead, zero cold starts.
 
 ---
 
@@ -37,7 +37,7 @@ The official Node.js / TypeScript programmatic SDK for [PrivacyScrubber.com](htt
 | **Network Egress** | **0 Bytes (Air-gapped)** | 0 Bytes (Internal hop) | Full unencrypted payload | Full unencrypted payload |
 | **Third-Party Subprocessors** | **0 (No external scrubbing subprocessor)** | 0 (Self-managed compute) | +1 Subprocessor (Google) | +1 Subprocessor (AWS) |
 | **Context & Data Loss** | **0 Loss (Reversible in memory)** | High (Manual vault needed) | High (Lossy masking / hash) | High (Lossy masking) |
-| **Runtime Footprint** | **~26 KB gzip browser / ~0.9 MB gzip Node (0 dependencies)** | ~500MB (Python + spaCy) | Cloud SDK | Cloud SDK |
+| **Runtime Footprint** | **~40 KB gzip browser / ~340 KB gzip Node (0 dependencies)** | ~500MB (Python + spaCy) | Cloud SDK | Cloud SDK |
 | **OpenAI 1-Line Drop-in** | **Yes (`wrapOpenAI`)** | Custom wrapper required | Custom pipeline | Custom pipeline |
 | **DevOps Secrets Scanning** | **Built-in (AWS, JWT, DBs)** | Custom regex rules | Custom detectors | Custom classifiers |
 | **Cost Predictability** | **Free Tier / Flat $299/mo** | DevOps server maintenance | Pay-per-GB cloud fees | Pay-per-unit API fees |
@@ -355,7 +355,7 @@ await pipeline(readableLlmStream, restorer, clientResponseStream);
 PrivacyScrubber provides dedicated higher-order components for both LCEL generation chains and RAG pre-ingestion document transformation:
 
 #### 4a. RAG Document Ingestion Transformer (`createDocumentTransformer` / `createLangChainDocumentTransformer`)
-Sanitizes `pageContent` and sensitive metadata keys across LangChain `Document` arrays prior to vector embedding. Automatically tracks session token mappings for downstream answer re-hydration. Zero network egress (<1ms per document):
+Sanitizes `pageContent` and sensitive metadata keys across LangChain `Document` arrays prior to vector embedding. Automatically tracks session token mappings for downstream answer re-hydration. Zero network egress (`~0.62ms` p50 on 2 KB prompts / `~2.98ms` on 10 KB docs):
 
 ```typescript
 import { createDocumentTransformer } from '@privacyscrubber/sdk';
@@ -807,8 +807,29 @@ npx @privacyscrubber/sdk bench --payload 4096 --iters 50
 
 PrivacyScrubber works free out-of-the-box with standard developer limits:
 - **Free Tier ($0)**: Up to 25 masking calls/day (15,000 characters per request for General profile; 2,000 characters free quota for 29 specialized industry profiles). Built-in quota for local dev and CI testing without credit card or sign-up.
-- **PRO ($15/mo or $110 Lifetime)** & **TEAMS ($99/mo flat)**: Unlimited Web App & Chrome Extension human seats across all 30 industry profiles (General + 29 specialized).
+- **7-Day Evaluation Trial (`EVAL`)**: 250 masking calls/day across all 30 industry profiles via `npx @privacyscrubber/sdk trial`.
+- **PRO ($15/mo or $110 Lifetime)** & **TEAMS ($99/mo flat)**: Unlimited Web App, Chrome Extension, and personal IDE **MCP Server** human seats across all 30 industry profiles (General + 29 specialized). Backend `@privacyscrubber/sdk` calls deterministically reject `PRO`/`TEAMS` seat keys with `LICENSE_TIER_MISMATCH`.
 - **Developer SDK License ($299/mo or $2,990/yr)**: Unlimited character throughput across all 30 industry profiles (General + 29 specialized), unrestricted RAG & microservice batch pipelines, zero quota limits.
+
+### Developer SDK vs. PII MCP Server
+
+| Workload | Package | Docs & Licensing |
+| :--- | :--- | :--- |
+| Server-side Node.js/TypeScript, Next.js APIs, RAG pipelines, OpenAI Agents SDK, Vercel AI SDK (`ai` v5–v7), CI/CD, Python/Go Unix-socket sidecar (`--socket`, `--auth-token`) | **`@privacyscrubber/sdk`** | [privacyscrubber.com/sdk/](https://privacyscrubber.com/sdk/) · `$299/mo` or `$2,990/yr` (unlimited nodes) |
+| AI IDEs & Coding Agents (Claude Code, Cursor, Claude Desktop, Google Antigravity, Windsurf, Codex CLI, Gemini CLI, OpenCode) | **`@privacyscrubber/mcp-server`** | [privacyscrubber.com/pii-mcp/](https://privacyscrubber.com/pii-mcp/) · Free (`25/day`), `PRO` (`$15/mo`), `TEAMS` (`$99/mo` flat) |
+
+### Automatic Profile Detection (`profile: 'auto'`) & Hardened Unix-Socket Sidecar
+
+```typescript
+import { sanitize, detectProfile } from '@privacyscrubber/sdk';
+const detected = detectProfile(incomingText); // picks best match across 30 industry profiles
+const { scrubbedText, tokenMap } = sanitize(incomingText, { profile: 'auto' });
+```
+
+```bash
+# Hardened Unix-socket sidecar (0600 permissions) for Python / Go workers:
+npx @privacyscrubber/sdk sidecar --socket /tmp/ps-ztds.sock --auth-token "$PS_LOCAL_TOKEN"
+```
 
 ### 7-Day Instant Evaluation Trial
 Evaluating in enterprise staging, ETL test environments, or PoC benchmarks? Activate an instant 7-day cryptographic Developer SDK evaluation trial:

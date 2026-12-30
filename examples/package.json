@@ -1,6 +1,6 @@
 {
   "name": "privacyscrubber-sdk-examples",
-  "version": "2.5.10",
+  "version": "2.5.11",
   "private": true,
   "type": "module",
   "description": "Runnable integration examples for @privacyscrubber/sdk (Vercel AI SDK, LangChain, LlamaIndex, Vector DBs).",
